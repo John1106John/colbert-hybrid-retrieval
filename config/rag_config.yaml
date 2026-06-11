@@ -1,0 +1,40 @@
+# RAG 檢索設定
+# 修改此檔案即可調整 RAG 行為，不需改程式碼
+
+chunking:
+  # 每個 chunk 的最大字數
+  # 建議：單頁 TXT 約 400~800 字時設 400~500，語意更集中；
+  #       滑動視窗（兩頁合併）時可設 800~1000
+  chunk_size: 500
+
+  # RAG 內部相鄰 chunk 之間的重疊字數
+  chunk_overlap: 50
+
+  # step_1 生成 TXT 時，頁面邊界的跨頁 overlap 字數
+  # 避免跨頁語意被截斷；設 0 則停用
+  page_overlap_chars: 50
+
+retrieval:
+  # 向量搜尋候選數（傳給 reranker 的候選段落數）
+  # 僅在 use_reranker: true 或 use_colbert: true 時有效
+  # 999 = 把全部 chunk 都送進重排序（文件不太長時可用）
+  # 參考速度（單執行緒 CPU）：5對≈8s, 8對≈14s, 10對≈17s, 15對≈24s
+  top_k: 15
+
+  # 最終回傳給 LLM 的段落數
+  # 999 = 不限制（把所有 chunk 都送，需 LLM context 夠大）
+  top_n: 8
+
+  # 是否啟用 CrossEncoder reranker（二階段精排）
+  # true：top_k 候選 → CrossEncoder → top_n（需額外模型 bge-reranker-v2-m3）
+  # use_reranker 和 use_colbert 同時 true 時，use_reranker 優先
+  use_reranker: false
+
+  # 是否啟用 bge-m3 ColBERT 精排（推薦替代 CrossEncoder）
+  # true：top_k 候選 → bge-m3 dense+sparse+colbert 混合評分 → top_n
+  # 不需額外模型，比 CrossEncoder 快，需安裝 FlagEmbedding
+  use_colbert: true
+
+  # 單題查詢 timeout（秒）
+  # 建議：use_colbert/reranker=false → 30s；true → 60~120s
+  query_timeout: 120

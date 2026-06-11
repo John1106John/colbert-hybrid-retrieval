@@ -1,0 +1,14 @@
+# ColBERT 混合檢索模組 — 依賴套件
+# 安裝指令：pip install -r requirements.txt
+
+# ── 必要套件（所有模式均需）──────────────────────────────────────────────────
+numpy>=1.24.0
+pyyaml>=6.0
+sentence-transformers>=3.0.0
+langchain-text-splitters>=0.3.0
+
+# ── ColBERT / CrossEncoder 重排序（use_colbert=true 或 use_reranker=true 時需要）
+FlagEmbedding>=1.2.0
+
+# ── 選用：從 PDF 讀取頁面內容 ────────────────────────────────────────────────
+# pdfplumber>=0.11.0

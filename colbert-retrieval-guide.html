@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ColBERT 混合檢索模組 — 串接指南</title>
+  <style>
+    :root {
+      --blue:    #2563eb;
+      --blue-lt: #eff6ff;
+      --green:   #16a34a;
+      --green-lt:#f0fdf4;
+      --amber:   #d97706;
+      --amber-lt:#fffbeb;
+      --red:     #dc2626;
+      --gray-50: #f9fafb;
+      --gray-100:#f3f4f6;
+      --gray-200:#e5e7eb;
+      --gray-400:#9ca3af;
+      --gray-600:#4b5563;
+      --gray-800:#1f2937;
+      --gray-900:#111827;
+      --radius:  8px;
+      --shadow:  0 1px 3px rgba(0,0,0,.12), 0 1px 2px rgba(0,0,0,.06);
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC",
+                   Roboto, Helvetica, Arial, sans-serif;
+      background: var(--gray-50);
+      color: var(--gray-800);
+      line-height: 1.7;
+    }
+
+    /* ── Layout ── */
+    .page { max-width: 960px; margin: 0 auto; padding: 0 24px 80px; }
+
+    /* ── Hero ── */
+    .hero {
+      background: linear-gradient(135deg, #1e3a8a 0%, #1d4ed8 60%, #2563eb 100%);
+      color: #fff;
+      padding: 56px 40px 48px;
+      border-radius: 0 0 20px 20px;
+      margin-bottom: 40px;
+    }
+    .hero-badge {
+      display: inline-block;
+      background: rgba(255,255,255,.18);
+      border: 1px solid rgba(255,255,255,.3);
+      border-radius: 20px;
+      font-size: 12px;
+      letter-spacing: .05em;
+      padding: 3px 12px;
+      margin-bottom: 16px;
+    }
+    .hero h1 { font-size: 2rem; font-weight: 800; line-height: 1.3; margin-bottom: 12px; }
+    .hero p  { font-size: 1.05rem; opacity: .88; max-width: 640px; }
+    .hero-meta {
+      margin-top: 24px;
+      display: flex; gap: 20px; flex-wrap: wrap;
+      font-size: 13px; opacity: .75;
+    }
+    .hero-meta span::before { content: "• "; }
+
+    /* ── Section ── */
+    .section { margin-bottom: 40px; }
+    .section-title {
+      font-size: 1.2rem; font-weight: 700;
+      color: var(--gray-900);
+      margin-bottom: 16px;
+      padding-bottom: 8px;
+      border-bottom: 2px solid var(--blue);
+      display: flex; align-items: center; gap: 8px;
+    }
+    .section-title .num {
+      background: var(--blue);
+      color: #fff;
+      border-radius: 50%;
+      width: 28px; height: 28px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 13px; font-weight: 700; flex-shrink: 0;
+    }
+
+    /* ── Cards ── */
+    .card {
+      background: #fff;
+      border: 1px solid var(--gray-200);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 20px 24px;
+      margin-bottom: 16px;
+    }
+    .card-title {
+      font-size: .95rem; font-weight: 700;
+      margin-bottom: 8px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .tag {
+      display: inline-block; border-radius: 4px;
+      font-size: 11px; font-weight: 700; padding: 2px 7px;
+      letter-spacing: .04em;
+    }
+    .tag-blue   { background: var(--blue-lt);  color: var(--blue); }
+    .tag-green  { background: var(--green-lt); color: var(--green); }
+    .tag-amber  { background: var(--amber-lt); color: var(--amber); }
+    .tag-gray   { background: var(--gray-100); color: var(--gray-600); }
+
+    /* ── Pipeline diagram ── */
+    .pipeline {
+      display: flex; flex-wrap: wrap;
+      align-items: center; gap: 0;
+      background: #fff;
+      border: 1px solid var(--gray-200);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 24px;
+      overflow-x: auto;
+    }
+    .step {
+      background: var(--blue-lt);
+      border: 2px solid var(--blue);
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 13px; font-weight: 600;
+      color: var(--blue);
+      white-space: nowrap;
+      text-align: center;
+      min-width: 110px;
+    }
+    .step.gray { background: var(--gray-100); border-color: var(--gray-400); color: var(--gray-600); }
+    .step.green{ background: var(--green-lt); border-color: var(--green);    color: var(--green); }
+    .step.amber{ background: var(--amber-lt); border-color: var(--amber);    color: var(--amber); }
+    .arrow {
+      font-size: 20px; color: var(--gray-400);
+      padding: 0 6px; flex-shrink: 0;
+    }
+    .step-sub { font-size: 11px; font-weight: 400; opacity: .8; margin-top: 3px; }
+
+    /* ── Code blocks ── */
+    pre {
+      background: var(--gray-900);
+      color: #e2e8f0;
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      overflow-x: auto;
+      font-size: 13px;
+      line-height: 1.65;
+      margin-bottom: 12px;
+      tab-size: 4;
+    }
+    code { font-family: "JetBrains Mono", "Fira Code", Consolas, monospace; }
+    pre code { background: none; color: inherit; }
+    .inline-code {
+      background: var(--gray-100);
+      color: var(--red);
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-family: "JetBrains Mono", Consolas, monospace;
+      font-size: .88em;
+    }
+
+    /* syntax highlight helpers */
+    .kw  { color: #93c5fd; }   /* keywords  */
+    .st  { color: #86efac; }   /* strings   */
+    .cm  { color: #64748b; }   /* comments  */
+    .fn  { color: #fde68a; }   /* functions */
+    .nb  { color: #f9a8d4; }   /* numbers / booleans */
+    .cl  { color: #a5f3fc; }   /* class names */
+
+    /* ── Comparison table ── */
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th {
+      background: var(--blue);
+      color: #fff;
+      padding: 10px 14px;
+      text-align: left;
+      font-weight: 600;
+    }
+    td { padding: 9px 14px; border-bottom: 1px solid var(--gray-200); vertical-align: top; }
+    tr:nth-child(even) td { background: var(--gray-50); }
+    tr:last-child td { border-bottom: none; }
+
+    /* ── Config grid ── */
+    .cfg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px,1fr)); gap: 12px; }
+    .cfg-item {
+      background: #fff;
+      border: 1px solid var(--gray-200);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      font-size: 13px;
+    }
+    .cfg-key   { font-family: "JetBrains Mono", Consolas, monospace; font-weight: 700; color: var(--blue); font-size: 12px; }
+    .cfg-type  { font-size: 11px; color: var(--gray-400); margin-left: 6px; }
+    .cfg-desc  { margin-top: 4px; color: var(--gray-600); }
+    .cfg-default { margin-top: 4px; font-size: 11px; color: var(--amber); }
+
+    /* ── Alert boxes ── */
+    .alert {
+      border-left: 4px solid;
+      border-radius: 0 var(--radius) var(--radius) 0;
+      padding: 12px 16px;
+      font-size: 14px;
+      margin-bottom: 12px;
+    }
+    .alert-info  { background: var(--blue-lt);  border-color: var(--blue);  color: #1e40af; }
+    .alert-tip   { background: var(--green-lt); border-color: var(--green); color: #166534; }
+    .alert-warn  { background: var(--amber-lt); border-color: var(--amber); color: #92400e; }
+    .alert strong { font-weight: 700; display: block; margin-bottom: 3px; }
+
+    /* ── Decision flow ── */
+    .decision {
+      font-family: monospace; font-size: 13px;
+      background: var(--gray-900); color: #e2e8f0;
+      border-radius: var(--radius); padding: 20px 24px;
+      line-height: 2;
+    }
+    .d-cond { color: #93c5fd; }
+    .d-yes  { color: #86efac; }
+    .d-no   { color: #f9a8d4; }
+    .d-out  { color: #fde68a; }
+
+    /* ── TOC ── */
+    .toc {
+      background: #fff;
+      border: 1px solid var(--gray-200);
+      border-radius: var(--radius);
+      padding: 16px 20px;
+      margin-bottom: 32px;
+    }
+    .toc h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--gray-400); margin-bottom: 10px; }
+    .toc ol  { padding-left: 18px; }
+    .toc li  { font-size: 14px; line-height: 1.8; }
+    .toc a   { color: var(--blue); text-decoration: none; }
+    .toc a:hover { text-decoration: underline; }
+
+    @media (max-width: 640px) {
+      .hero { padding: 36px 20px; }
+      .hero h1 { font-size: 1.5rem; }
+      .pipeline { flex-direction: column; align-items: flex-start; }
+      .arrow { transform: rotate(90deg); padding: 4px 0; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ========== HERO ========== -->
+<div class="hero">
+  <div class="page">
+    <div class="hero-badge">技術文件 v1.1 · 2026-06</div>
+    <h1>ColBERT 混合檢索模組<br>串接指南</h1>
+    <p>
+      基於 <strong>BAAI/bge-m3</strong> 的二階段語意檢索系統，
+      支援 Dense + Sparse + ColBERT 三路混合重排序（Rerank），
+      可獨立整合至任何 Python RAG 應用。
+    </p>
+    <div class="hero-meta">
+      <span>模型：BAAI/bge-m3</span>
+      <span>語言：Python 3.10+</span>
+      <span>主要套件：FlagEmbedding, sentence-transformers</span>
+      <span>支援繁中/英文</span>
+    </div>
+  </div>
+</div>
+
+<div class="page">
+
+  <!-- ========== TOC ========== -->
+  <div class="toc">
+    <h3>目錄</h3>
+    <ol>
+      <li><a href="#overview">系統架構概覽</a></li>
+      <li><a href="#files">打包檔案清單</a></li>
+      <li><a href="#install">安裝依賴</a></li>
+      <li><a href="#config">設定檔（rag_config.yaml）</a></li>
+      <li><a href="#quickstart">快速上手 — 5 分鐘範例</a></li>
+      <li><a href="#modes">三種檢索模式比較</a></li>
+      <li><a href="#rerank">Rerank 策略選擇指南</a></li>
+      <li><a href="#integration">串接到你的專案</a></li>
+      <li><a href="#subprocess">子進程隔離（rag_proxy）進階用法</a></li>
+      <li><a href="#faq">常見問題</a></li>
+    </ol>
+  </div>
+
+  <!-- ========== 1. OVERVIEW ========== -->
+  <div class="section" id="overview">
+    <div class="section-title"><span class="num">1</span>系統架構概覽</div>
+
+    <p style="margin-bottom:16px;">
+      本模組實作了一套「<strong>向量檢索 → 混合重排序 → LLM 生成</strong>」的 RAG 管線。
+      核心是 <span class="inline-code">in_memory_rag.py</span> 中的 <span class="inline-code">InMemoryRAG</span> 類別，
+      搭配 <span class="inline-code">rag_config.yaml</span> 即可調整所有行為，不需修改程式碼。
+    </p>
+
+    <div class="pipeline">
+      <div class="step">輸入文件<div class="step-sub">PDF / TXT 頁面</div></div>
+      <div class="arrow">→</div>
+      <div class="step">文字切分<div class="step-sub">chunk_size / overlap</div></div>
+      <div class="arrow">→</div>
+      <div class="step">bge-m3<br>向量化<div class="step-sub">L2 normalize</div></div>
+      <div class="arrow">→</div>
+      <div class="step amber">Stage 1<div class="step-sub">Cosine Top-K</div></div>
+      <div class="arrow">→</div>
+      <div class="step green">Stage 2<div class="step-sub">ColBERT Rerank → Top-N</div></div>
+      <div class="arrow">→</div>
+      <div class="step">Context<div class="step-sub">送給 LLM</div></div>
+    </div>
+
+    <div style="margin-top:16px;" class="alert alert-info">
+      <strong>為什麼用兩階段？</strong>
+      Stage 1 快速召回 Top-K 候選（毫秒級），Stage 2 用 ColBERT token-level 精確評分重排，
+      兩者互補：高召回 + 高精確。
+    </div>
+  </div>
+
+  <!-- ========== 2. FILES ========== -->
+  <div class="section" id="files">
+    <div class="section-title"><span class="num">2</span>打包檔案清單</div>
+
+    <div class="card">
+      <div class="card-title"><span class="tag tag-blue">核心模組</span> 必須複製</div>
+      <table>
+        <tr>
+          <th style="width:38%">檔案</th>
+          <th>用途</th>
+        </tr>
+        <tr>
+          <td><code>in_memory_rag.py</code></td>
+          <td>主要 RAG 類別：chunking、向量化、ColBERT rerank、快取管理</td>
+        </tr>
+        <tr>
+          <td><code>config/rag_config.yaml</code></td>
+          <td>所有參數設定（chunk size、top_k/n、rerank 開關）</td>
+        </tr>
+      </table>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="tag tag-gray">選用</span> 依需求複製</div>
+      <table>
+        <tr>
+          <th style="width:38%">檔案</th>
+          <th>用途</th>
+        </tr>
+        <tr>
+          <td><code>rag_proxy.py</code></td>
+          <td>子進程代理（非 Python 專案才需要：隔離 PyTorch 避免環境衝突，見第 9 節）</td>
+        </tr>
+        <tr>
+          <td><code>example.py</code></td>
+          <td>可直接執行的使用範例（最可靠的用法參考）</td>
+        </tr>
+        <tr>
+          <td><code>requirements.txt</code></td>
+          <td>依賴套件清單</td>
+        </tr>
+      </table>
+    </div>
+
+    <div class="alert alert-tip">
+      <strong>最精簡打包</strong>
+      只需 <span class="inline-code">in_memory_rag.py</span> + <span class="inline-code">rag_config.yaml</span> 兩個檔案即可運作。
+    </div>
+  </div>
+
+  <!-- ========== 3. INSTALL ========== -->
+  <div class="section" id="install">
+    <div class="section-title"><span class="num">3</span>安裝依賴</div>
+
+    <div class="card">
+      <div class="card-title"><span class="tag tag-blue">基礎模式</span>（cosine only）</div>
+      <pre><code><span class="cm"># 僅純向量搜尋，不使用 rerank</span>
+pip install sentence-transformers&gt;=3.0.0 numpy langchain-text-splitters pyyaml</code></pre>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="tag tag-green">ColBERT 模式</span>（推薦）</div>
+      <pre><code><span class="cm"># 啟用 bge-m3 ColBERT 混合重排序</span>
+pip install sentence-transformers&gt;=3.0.0 numpy langchain-text-splitters pyyaml
+pip install FlagEmbedding&gt;=1.2.0</code></pre>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="tag tag-amber">CrossEncoder 模式</span>（可選，較慢）</div>
+      <pre><code><span class="cm"># CrossEncoder reranker（bge-reranker-v2-m3）</span>
+pip install sentence-transformers&gt;=3.0.0 numpy langchain-text-splitters pyyaml
+pip install FlagEmbedding&gt;=1.2.0  <span class="cm"># 同上即可，模型會自動下載</span></code></pre>
+    </div>
+
+    <div class="alert alert-warn">
+      <strong>模型下載（首次執行自動快取）</strong>
+      <code>BAAI/bge-m3</code> 約 2.2 GB、<code>BAAI/bge-reranker-v2-m3</code> 約 2.3 GB，
+      首次執行需下載至 <code>~/.cache/huggingface/hub/</code>，之後讀取本地快取。
+    </div>
+  </div>
+
+  <!-- ========== 4. CONFIG ========== -->
+  <div class="section" id="config">
+    <div class="section-title"><span class="num">4</span>設定檔（rag_config.yaml）</div>
+
+    <pre><code><span class="cm"># rag_config.yaml</span>
+chunking:
+  chunk_size: <span class="nb">500</span>          <span class="cm"># 每個 chunk 最大字數</span>
+  chunk_overlap: <span class="nb">50</span>        <span class="cm"># 相鄰 chunk 重疊字數（語意連貫）</span>
+  page_overlap_chars: <span class="nb">50</span>   <span class="cm"># 跨頁邊界 overlap（0 = 停用）</span>
+
+retrieval:
+  top_k: <span class="nb">15</span>               <span class="cm"># Stage 1 召回數（傳給 reranker 的候選數）</span>
+  top_n: <span class="nb">8</span>                <span class="cm"># Stage 2 最終傳給 LLM 的段落數</span>
+  use_reranker: <span class="nb">false</span>      <span class="cm"># CrossEncoder rerank（優先於 colbert）</span>
+  use_colbert: <span class="nb">true</span>        <span class="cm"># bge-m3 ColBERT 混合重排序（推薦）</span>
+  query_timeout: <span class="nb">120</span>       <span class="cm"># 單題 timeout（秒）</span></code></pre>
+
+    <div class="cfg-grid">
+      <div class="cfg-item">
+        <div><span class="cfg-key">chunk_size</span><span class="cfg-type">int</span></div>
+        <div class="cfg-desc">每段文字的最大字元數。文件較長時建議 400–800；短文件可降至 200。</div>
+        <div class="cfg-default">預設：500</div>
+      </div>
+      <div class="cfg-item">
+        <div><span class="cfg-key">top_k</span><span class="cfg-type">int</span></div>
+        <div class="cfg-desc">Stage 1 向量搜尋取回的候選段落數，作為 reranker 的輸入。999 = 全部。</div>
+        <div class="cfg-default">預設：15（全文模式設 999）</div>
+      </div>
+      <div class="cfg-item">
+        <div><span class="cfg-key">top_n</span><span class="cfg-type">int</span></div>
+        <div class="cfg-desc">最終傳給 LLM 的段落數。越多 token 消耗越高，建議 5–10。</div>
+        <div class="cfg-default">預設：8</div>
+      </div>
+      <div class="cfg-item">
+        <div><span class="cfg-key">use_reranker</span><span class="cfg-type">bool</span></div>
+        <div class="cfg-desc">啟用 CrossEncoder 重排序。精度高但速度慢，每題約 8–24 秒（CPU）。</div>
+        <div class="cfg-default">預設：false</div>
+      </div>
+      <div class="cfg-item">
+        <div><span class="cfg-key">use_colbert</span><span class="cfg-type">bool</span></div>
+        <div class="cfg-desc">啟用 bge-m3 ColBERT 混合評分。不需額外模型，比 CrossEncoder 快。</div>
+        <div class="cfg-default">預設：true（推薦）</div>
+      </div>
+      <div class="cfg-item">
+        <div><span class="cfg-key">query_timeout</span><span class="cfg-type">float</span></div>
+        <div class="cfg-desc">單題查詢 timeout（秒）。ColBERT 建議 60–120；pure cosine 可設 30。</div>
+        <div class="cfg-default">預設：120</div>
+      </div>
+    </div>
+
+    <div class="alert alert-info" style="margin-top:16px;">
+      <strong>優先順序：use_reranker &gt; use_colbert &gt; cosine only</strong>
+      兩者同時設 true 時，CrossEncoder 優先。通常建議只開其中一個。
+    </div>
+  </div>
+
+  <!-- ========== 5. QUICKSTART ========== -->
+  <div class="section" id="quickstart">
+    <div class="section-title"><span class="num">5</span>快速上手 — 5 分鐘範例</div>
+
+    <pre><code><span class="kw">from</span> in_memory_rag <span class="kw">import</span> <span class="cl">InMemoryRAG</span>
+<span class="kw">import</span> yaml
+
+<span class="cm"># ── 1. 載入設定 ──────────────────────────────────────────────</span>
+<span class="kw">with</span> <span class="fn">open</span>(<span class="st">"config/rag_config.yaml"</span>, encoding=<span class="st">"utf-8"</span>) <span class="kw">as</span> f:
+    cfg = yaml.safe_load(f)
+
+retr_cfg = cfg[<span class="st">"retrieval"</span>]
+<span class="cm"># 註：chunk_size / chunk_overlap 由模組自己讀 rag_config.yaml，</span>
+<span class="cm"># 不是建構子參數，這裡只需取 retrieval 區段。</span>
+
+<span class="cm"># ── 2. 準備文件（List[str]，每個元素 = 一頁純文字）─────────</span>
+<span class="cm"># 注意：是「字串陣列」，不是字典；頁碼由陣列順序自動產生</span>
+pages = [
+    <span class="st">"第一頁的文字內容..."</span>,
+    <span class="st">"第二頁的文字內容..."</span>,
+    <span class="cm"># ... 更多頁面</span>
+]
+
+<span class="cm"># ── 3. 建立 RAG 索引 ─────────────────────────────────────────</span>
+<span class="cm"># 建構子只吃 stock_code 與 company_name（皆任意字串，用於快取命名與標記）</span>
+rag = <span class="cl">InMemoryRAG</span>(stock_code=<span class="st">"1101"</span>, company_name=<span class="st">"台泥"</span>)
+rag.build_from_pages(pages)  <span class="cm"># 第一次建立 ~30–60 秒，之後讀快取</span>
+
+<span class="cm"># ── 4a. 拿結構化結果（自行決定怎麼用）─────────────────────────</span>
+results = rag.retrieve_context(
+    query=<span class="st">"公司的碳排放目標是什麼？"</span>,
+    top_k=retr_cfg[<span class="st">"top_k"</span>],
+    top_n=retr_cfg[<span class="st">"top_n"</span>],
+    use_reranker=retr_cfg[<span class="st">"use_reranker"</span>],
+    use_colbert=retr_cfg[<span class="st">"use_colbert"</span>],
+)
+<span class="kw">for</span> r <span class="kw">in</span> results:
+    <span class="fn">print</span>(<span class="st">f"[p{r['page_num']}] score={r['rerank_score']:.3f}"</span>)
+    <span class="fn">print</span>(r[<span class="st">'content'</span>])
+    <span class="fn">print</span>(<span class="st">"---"</span>)
+
+<span class="cm"># ── 4b. 或直接拿排版好、可貼進 prompt 的字串 ──────────────────</span>
+context = rag.get_context_text(
+    query=<span class="st">"公司的碳排放目標是什麼？"</span>,
+    top_k=retr_cfg[<span class="st">"top_k"</span>],
+    top_n=retr_cfg[<span class="st">"top_n"</span>],
+    use_reranker=retr_cfg[<span class="st">"use_reranker"</span>],
+    use_colbert=retr_cfg[<span class="st">"use_colbert"</span>],
+)
+<span class="fn">print</span>(context)</code></pre>
+
+    <div class="alert alert-tip">
+      <strong>快取機制</strong>
+      <span class="inline-code">build_from_pages()</span> 會把向量存成 <span class="inline-code">.npy</span> 快取檔（以「內容 + chunk 設定」的 SHA-256 為 key）。
+      相同文件第二次呼叫只需毫秒；改了 <span class="inline-code">chunk_size</span> / <span class="inline-code">chunk_overlap</span> 會自動換 key。
+      快取路徑為模組同層的 <span class="inline-code">.rag_cache/</span>（自動建立）。
+    </div>
+  </div>
+
+  <!-- ========== 6. MODES ========== -->
+  <div class="section" id="modes">
+    <div class="section-title"><span class="num">6</span>三種檢索模式比較</div>
+
+    <div class="card" style="overflow-x:auto;">
+      <table>
+        <thead>
+          <tr>
+            <th>模式</th>
+            <th>設定</th>
+            <th>速度（CPU）</th>
+            <th>精度</th>
+            <th>額外套件</th>
+            <th>適合場景</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Pure Cosine</strong></td>
+            <td><code>use_colbert: false<br>use_reranker: false</code></td>
+            <td><span class="tag tag-green">最快</span></td>
+            <td>中</td>
+            <td>無</td>
+            <td>即時查詢、大量批次、原型開發</td>
+          </tr>
+          <tr>
+            <td><strong>ColBERT 混合</strong> ⭐</td>
+            <td><code>use_colbert: true</code></td>
+            <td><span class="tag tag-blue">快</span></td>
+            <td>高</td>
+            <td>FlagEmbedding</td>
+            <td>生產環境推薦，中文語意理解強</td>
+          </tr>
+          <tr>
+            <td><strong>CrossEncoder</strong></td>
+            <td><code>use_reranker: true</code></td>
+            <td><span class="tag tag-amber">慢</span>（8–24s/題）</td>
+            <td>最高</td>
+            <td>FlagEmbedding</td>
+            <td>對精度要求極高、查詢量少</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card" style="margin-top:8px;">
+      <div class="card-title">ColBERT 混合評分公式</div>
+      <pre style="margin-bottom:0;"><code><span class="cm"># weights_for_different_modes = [dense, sparse, colbert]</span>
+final_score = <span class="nb">0.4</span> × dense_score    <span class="cm"># bge-m3 dense cosine</span>
+            + <span class="nb">0.2</span> × sparse_score   <span class="cm"># BM25 sparse overlap</span>
+            + <span class="nb">0.4</span> × colbert_score  <span class="cm"># token-level ColBERT</span></code></pre>
+    </div>
+  </div>
+
+  <!-- ========== 7. RERANK ========== -->
+  <div class="section" id="rerank">
+    <div class="section-title"><span class="num">7</span>Rerank 策略選擇指南</div>
+
+    <div class="decision">
+<span class="d-cond">你的文件主要是中文嗎？</span>
+  <span class="d-yes">Yes →</span> ColBERT（bge-m3 針對多語言優化，中文效果好）
+  <span class="d-no">No  →</span> <span class="d-cond">是否有 GPU？</span>
+           <span class="d-yes">Yes →</span> ColBERT（GPU 加速，&lt; 1s/題）
+           <span class="d-no">No  →</span> <span class="d-cond">查詢量大嗎？</span>
+                    <span class="d-yes">Yes (>50 題/天) →</span> Pure Cosine（速度優先）
+                    <span class="d-no">No  (&lt;20 題/天) →</span> ColBERT 或 CrossEncoder
+
+<span class="d-cond">對精度要求非常高（法規合規、金融稽核）？</span>
+  <span class="d-yes">Yes →</span> CrossEncoder（精度最高，但慢；可搭配 top_k=10）
+  <span class="d-no">No  →</span> ColBERT（精度夠用，速度合理）
+    </div>
+
+    <div class="alert alert-warn" style="margin-top:16px;">
+      <strong>同時開 use_reranker + use_colbert 的效果</strong>
+      程式碼中 use_reranker 優先（覆蓋 use_colbert）。建議一次只開一個；
+      若想比較哪個效果更好，分別設定後用相同 query 對照 <span class="inline-code">retrieve_context()</span> 回傳的 <span class="inline-code">rerank_score</span> 與段落即可。
+    </div>
+  </div>
+
+  <!-- ========== 8. INTEGRATION ========== -->
+  <div class="section" id="integration">
+    <div class="section-title"><span class="num">8</span>串接到你的專案</div>
+
+    <div class="card">
+      <div class="card-title"><span class="tag tag-green">情境 A</span> 直接在 Python 中使用（最簡單）</div>
+      <pre><code><span class="cm"># 在你的分析腳本中直接引入（in_memory_rag.py 不在同目錄時才需設 path）</span>
+<span class="kw">import</span> sys
+sys.path.insert(<span class="nb">0</span>, <span class="st">"path/to/colbert-retrieval-package"</span>)
+
+<span class="kw">from</span> in_memory_rag <span class="kw">import</span> <span class="cl">InMemoryRAG</span>
+
+<span class="kw">def</span> <span class="fn">analyze_document</span>(pages: list[str], query: str) -> str:
+    rag = <span class="cl">InMemoryRAG</span>(stock_code=<span class="st">"myproject"</span>, company_name=<span class="st">"MyCompany"</span>)
+    rag.build_from_pages(pages)
+    <span class="cm"># get_context_text 直接回傳排版好、可貼進 prompt 的字串</span>
+    <span class="kw">return</span> rag.get_context_text(query, top_n=<span class="nb">5</span>, use_colbert=<span class="nb">True</span>)</code></pre>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="tag tag-blue">情境 B</span> 搭配 Gemini / OpenAI 生成答案</div>
+      <pre><code><span class="kw">import</span> google.generativeai <span class="kw">as</span> genai
+<span class="kw">from</span> in_memory_rag <span class="kw">import</span> <span class="cl">InMemoryRAG</span>
+
+genai.configure(api_key=<span class="st">"YOUR_API_KEY"</span>)
+
+<span class="kw">def</span> <span class="fn">rag_generate</span>(pages, question, system_prompt=<span class="st">""</span>):
+    rag = <span class="cl">InMemoryRAG</span>(stock_code=<span class="st">"demo"</span>, company_name=<span class="st">"Demo Corp"</span>)
+    rag.build_from_pages(pages)
+
+    context = rag.get_context_text(
+        query=question,
+        top_k=<span class="nb">15</span>, top_n=<span class="nb">8</span>,
+        use_colbert=<span class="nb">True</span>,
+    )
+
+    prompt = <span class="st">f"""根據以下段落回答問題。
+
+【相關段落】
+{context}
+
+【問題】{question}"""</span>
+
+    model = genai.GenerativeModel(<span class="st">"gemini-2.0-flash"</span>)
+    response = model.generate_content([system_prompt, prompt])
+    <span class="kw">return</span> response.text
+
+<span class="cm"># 使用</span>
+answer = <span class="fn">rag_generate</span>(my_pages, <span class="st">"公司的減碳目標是什麼？"</span>)
+<span class="fn">print</span>(answer)</code></pre>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="tag tag-amber">情境 C</span> FastAPI 服務（REST API 封裝）</div>
+      <pre><code><span class="kw">from</span> fastapi <span class="kw">import</span> <span class="cl">FastAPI</span>
+<span class="kw">from</span> pydantic <span class="kw">import</span> <span class="cl">BaseModel</span>
+<span class="kw">from</span> in_memory_rag <span class="kw">import</span> <span class="cl">InMemoryRAG</span>
+<span class="kw">import</span> yaml
+
+app = <span class="cl">FastAPI</span>()
+
+<span class="kw">with</span> <span class="fn">open</span>(<span class="st">"config/rag_config.yaml"</span>) <span class="kw">as</span> f:
+    cfg = yaml.safe_load(f)[<span class="st">"retrieval"</span>]
+
+<span class="cm"># 全域快取 RAG 實例（避免重複建立向量）</span>
+_rag_cache: dict[str, <span class="cl">InMemoryRAG</span>] = {}
+
+<span class="kw">class</span> <span class="cl">QueryRequest</span>(<span class="cl">BaseModel</span>):
+    doc_id: str
+    pages: list[str]          <span class="cm"># 字串陣列，每元素一頁</span>
+    query: str
+    top_n: int = <span class="nb">8</span>
+
+@app.post(<span class="st">"/retrieve"</span>)
+<span class="kw">async def</span> <span class="fn">retrieve</span>(req: <span class="cl">QueryRequest</span>):
+    <span class="kw">if</span> req.doc_id <span class="kw">not in</span> _rag_cache:
+        rag = <span class="cl">InMemoryRAG</span>(stock_code=req.doc_id, company_name=<span class="st">""</span>)
+        rag.build_from_pages(req.pages)
+        _rag_cache[req.doc_id] = rag
+    rag = _rag_cache[req.doc_id]
+    results = rag.retrieve_context(
+        req.query, top_n=req.top_n,
+        use_colbert=cfg[<span class="st">"use_colbert"</span>],
+        use_reranker=cfg[<span class="st">"use_reranker"</span>],
+    )
+    context = rag.get_context_text(
+        req.query, top_n=req.top_n,
+        use_colbert=cfg[<span class="st">"use_colbert"</span>],
+        use_reranker=cfg[<span class="st">"use_reranker"</span>],
+    )
+    <span class="kw">return</span> {<span class="st">"results"</span>: results, <span class="st">"context"</span>: context}</code></pre>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="tag tag-gray">情境 D</span> 從 PDF 自動提取頁面</div>
+      <pre><code><span class="kw">import</span> pdfplumber
+
+<span class="kw">def</span> <span class="fn">pdf_to_pages</span>(pdf_path: str) -> list[str]:
+    <span class="st">"""將 PDF 轉成 pages（List[str]），供 InMemoryRAG 使用"""</span>
+    pages = []
+    <span class="kw">with</span> pdfplumber.open(pdf_path) <span class="kw">as</span> pdf:
+        <span class="kw">for</span> page <span class="kw">in</span> pdf.pages:
+            text = page.extract_text() <span class="kw">or</span> <span class="st">""</span>
+            <span class="kw">if</span> text.strip():
+                pages.append(text)
+    <span class="kw">return</span> pages
+
+pages = <span class="fn">pdf_to_pages</span>(<span class="st">"report.pdf"</span>)
+<span class="cm"># 接著用 InMemoryRAG.build_from_pages(pages)</span></code></pre>
+    </div>
+  </div>
+
+  <!-- ========== 9. SUBPROCESS ========== -->
+  <div class="section" id="subprocess">
+    <div class="section-title"><span class="num">9</span>子進程隔離（rag_proxy）進階用法</div>
+
+    <div class="alert alert-warn">
+      <strong>何時需要 rag_proxy.py？</strong>
+      當你的主進程由 Node.js（或其他非 Python runtime）spawn Python 時，
+      PyTorch 可能繼承到不相容的環境變數，導致 <code>ACCESS_VIOLATION (exit 3221225477)</code>。
+      rag_proxy 在一個乾淨的子進程中載入模型，透過 stdin/stdout JSON 通訊。
+    </div>
+
+    <pre><code><span class="cm"># rag_proxy.py 的 stdin 協議（每行一個 JSON）</span>
+
+<span class="cm"># Step 1：建立索引</span>
+{<span class="st">"action"</span>: <span class="st">"build"</span>, <span class="st">"stock_code"</span>: <span class="st">"1101"</span>, <span class="st">"company_name"</span>: <span class="st">"台泥"</span>,
+ <span class="st">"pages"</span>: [...], <span class="st">"use_colbert"</span>: <span class="nb">true</span>, <span class="st">"use_reranker"</span>: <span class="nb">false</span>}
+
+<span class="cm"># Step 2：查詢（可多次）</span>
+{<span class="st">"action"</span>: <span class="st">"query"</span>, <span class="st">"text"</span>: <span class="st">"碳排放目標"</span>, <span class="st">"top_n"</span>: <span class="nb">8</span>, <span class="st">"top_k"</span>: <span class="nb">999</span>,
+ <span class="st">"use_colbert"</span>: <span class="nb">true</span>, <span class="st">"use_reranker"</span>: <span class="nb">false</span>}
+
+<span class="cm"># Step 3：結束子進程</span>
+{<span class="st">"action"</span>: <span class="st">"quit"</span>}
+
+<span class="cm"># stdout 回應格式</span>
+<span class="cm">##JSON##{"status": "ok", "chunks": 47}          ← build 成功</span>
+<span class="cm">##JSON##{"status": "ok", "context": "..."}      ← query 成功</span>
+<span class="cm">##JSON##{"status": "error", "message": "..."}   ← 任何錯誤</span></code></pre>
+
+    <div class="card">
+      <div class="card-title">從 Node.js 呼叫範例</div>
+      <pre><code><span class="kw">const</span> { spawn } = <span class="fn">require</span>(<span class="st">'child_process'</span>);
+
+<span class="kw">const</span> proxy = <span class="fn">spawn</span>(<span class="st">'python'</span>, [<span class="st">'-u'</span>, <span class="st">'rag_proxy.py'</span>], {
+  env: { ...process.env, PYTHONUNBUFFERED: <span class="st">'1'</span>,
+         OMP_NUM_THREADS: <span class="st">'1'</span>, MKL_NUM_THREADS: <span class="st">'1'</span>,
+         TOKENIZERS_PARALLELISM: <span class="st">'false'</span> },
+});
+
+<span class="cm">// 發送 build 指令</span>
+proxy.stdin.write(<span class="cl">JSON</span>.<span class="fn">stringify</span>({
+  action: <span class="st">'build'</span>, stock_code: <span class="st">'demo'</span>, company_name: <span class="st">'Demo'</span>,
+  pages: myPages, use_colbert: <span class="nb">true</span>, use_reranker: <span class="nb">false</span>,
+}) + <span class="st">'\n'</span>);
+
+<span class="cm">// 讀取 ##JSON## 回應</span>
+proxy.stdout.on(<span class="st">'data'</span>, (chunk) => {
+  <span class="kw">const</span> line = chunk.toString();
+  <span class="kw">if</span> (line.includes(<span class="st">'##JSON##'</span>)) {
+    <span class="kw">const</span> json = <span class="cl">JSON</span>.<span class="fn">parse</span>(line.replace(<span class="st">/.*##JSON##/</span>, <span class="st">''</span>));
+    console.<span class="fn">log</span>(json.context);  <span class="cm">// 取得 context</span>
+  }
+});</code></pre>
+    </div>
+  </div>
+
+  <!-- ========== 10. FAQ ========== -->
+  <div class="section" id="faq">
+    <div class="section-title"><span class="num">10</span>常見問題</div>
+
+    <div class="card">
+      <div class="card-title">Q：第一次 build 要多久？</div>
+      <p>
+        CPU 環境下 bge-m3 對 30 頁文件（約 30 chunks）進行向量化約需 30–60 秒。
+        之後讀取快取僅需毫秒。GPU 環境下首次約 5–15 秒。
+      </p>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Q：如何強制重建快取？</div>
+      <pre><code>rag.build_from_pages(pages, force_rebuild=<span class="nb">True</span>)
+<span class="cm"># 或刪除模組同層的 .rag_cache/ 資料夾</span></code></pre>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Q：支援哪些 LLM？</div>
+      <p>
+        模組本身只負責「檢索」，不綁定任何 LLM。
+        <span class="inline-code">retrieve_context()</span> 回傳純文字段落，
+        可直接傳給 Gemini、OpenAI、Claude、llama.cpp 等任意 LLM。
+      </p>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Q：ColBERT 評分回傳 dict 還是 list？</div>
+      <p>
+        <span class="inline-code">FlagEmbedding &ge; 1.3</span> 回傳 <span class="inline-code">dict</span>（含 dense/sparse/colbert 三個 key）；
+        舊版回傳 <span class="inline-code">list</span>。程式碼已自動相容兩種格式。
+      </p>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Q：中文斷句效果不好怎麼辦？</div>
+      <p>
+        <span class="inline-code">chunk_size</span> 建議設 300–500；
+        <span class="inline-code">chunk_overlap</span> 設 50–100。
+        Markdown 表格會自動保護為原子單位（不切割）。
+        這兩個值改在 <span class="inline-code">config/rag_config.yaml</span> 的 <span class="inline-code">chunking</span> 區段，改完會自動重建快取。
+      </p>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Q：想同時處理多份文件怎麼辦？</div>
+      <pre><code><span class="cm"># 每份文件建立獨立的 InMemoryRAG 實例</span>
+rags = {
+    doc_id: <span class="cl">InMemoryRAG</span>(stock_code=doc_id, company_name=name)
+    <span class="kw">for</span> doc_id, name <span class="kw">in</span> companies.items()
+}
+<span class="kw">for</span> doc_id, rag <span class="kw">in</span> rags.items():
+    rag.build_from_pages(pages_dict[doc_id])  <span class="cm"># 可平行化</span></code></pre>
+    </div>
+  </div>
+
+  <!-- ========== FOOTER ========== -->
+  <div style="margin-top:48px; padding-top:20px; border-top:1px solid var(--gray-200);
+              font-size:12px; color:var(--gray-400); text-align:center;">
+    ColBERT 混合檢索模組 · 國立臺北大學商學院企業永續發展研究中心 ·
+    文件版本 v1.1 · 2026-06（範例已對齊實際程式碼 API）
+  </div>
+
+</div><!-- /page -->
+</body>
+</html>

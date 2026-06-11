@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# 虛擬環境
+.venv/
+venv/
+env/
+
+# RAG 向量快取（執行時自動產生）
+.rag_cache/
+
+# IDE / 編輯器
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
